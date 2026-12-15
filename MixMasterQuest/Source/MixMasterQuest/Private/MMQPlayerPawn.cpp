@@ -15,7 +15,8 @@
 
 namespace
 {
-	FVector2D SpriteHalfExtentXZ(const UPaperSpriteComponent* Sprite)
+	// Not const: UPaperSpriteComponent::GetSprite() is non-const in UE 5.8.
+	FVector2D SpriteHalfExtentXZ(UPaperSpriteComponent* Sprite)
 	{
 		if (Sprite && Sprite->GetSprite())
 		{

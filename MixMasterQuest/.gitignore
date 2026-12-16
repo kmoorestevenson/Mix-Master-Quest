@@ -12,3 +12,6 @@ Build/
 *.sdf
 *.VC.db
 *.VC.opendb
+
+# Copy of ../assets made for packaging
+Content/LegacyAssets/

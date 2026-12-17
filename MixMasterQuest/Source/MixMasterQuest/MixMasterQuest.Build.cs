@@ -12,8 +12,7 @@ public class MixMasterQuest : ModuleRules
 			"CoreUObject",
 			"Engine",
 			"InputCore",
-			"EnhancedInput",
-			"Paper2D"
+			"SlateCore"
 		});
 	}
 }

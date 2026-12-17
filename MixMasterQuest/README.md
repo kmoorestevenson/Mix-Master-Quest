@@ -1,47 +1,84 @@
 # Mix Master Quest (Unreal Engine 5.8)
 
-This folder is the Unreal rebuild of the original SDL2/OpenGL prototype in the repo root (`src/Main.c`). The original code is left untouched for reference.
+This folder is the Unreal port of the SDL2/OpenGL game in the repo root (`src/Main.c`). The original code and `assets/` folder are left untouched; the Unreal project reads the original sprites straight from `../assets`.
 
-## What's in code
+## How it's built
 
-| Class | Replaces | Notes |
+| Piece | Replaces | Notes |
 |---|---|---|
-| `AMMQGameMode` | `main()` and the game loop | Sets the default pawn. `OnPlayerCaught` is a hook for ending a round. |
-| `AMMQPlayerPawn` | `spritePos` and the arrow-key half of `move()` | Paper2D sprite, fixed orthographic camera framing 800x600, Enhanced Input built in code (arrows, WASD, gamepad stick, Esc to quit). |
-| `AMMQChaser` | `sprite2Pos` and the chase half of `move()` | Steps toward the player; mirrors the player's direction while the player moves, as the original did. Fires `OnCaughtPlayer` on contact. |
-| `MMQ::FromLegacyTopLeft` | `glOrtho(0,800,600,0)` coordinates | Converts an old top-left (x, y) to an Unreal center location in the XZ plane. |
+| `MMQ::FSim` (`MMQSim.h/.cpp`) | `update()`, the enemy state functions, animation, collision, menus and the record puzzle | Plain C++ with no engine types, so it can be tested without Unreal (see Tests below). Steps at a fixed 30 Hz with the original's tuning. |
+| `AMMQGameMode` | `main()` and the game loop | Reads the keyboard and mouse, steps the simulation, plays music. |
+| `AMMQHUD` | `glDrawSprite` and the GL setup | Draws the simulation's sprite list, scaled from 800x600 to the window with black bars, nearest filtering. |
+| `UMMQTextureCache` | `glTexImageTGAFile` | Loads each `.tga` from disk on first use, by file name. |
+| `AMMQPlayerController` | SDL mouse handling | Shows the cursor for the drag-and-drop record puzzle. |
 
-Behaviour toggles carried over from the original, all editable per instance:
+Everything is in code, so the game runs without creating any Blueprints or levels.
 
-- `MoveSpeed` 120 and `ChaseSpeed` 60 (pixels per second). The original was frame-rate dependent and stalled above about 100 fps; these match how it felt at 60 fps.
-- `bSingleAxisMovement` (on): one arrow key at a time, Left > Right > Up > Down.
-- `bMirrorPlayerMovement` (on): the chaser copies the player's moves instead of chasing while a key is held.
-- `PlayArea`: X 0..800, Z 0..600. Sprites stay fully inside it.
+## Controls (same as the original)
 
-## Setup checklist (needs the Unreal editor)
+| Key | Action |
+|---|---|
+| Left / Right | Walk |
+| Space | Jump (hold a direction for a running jump) |
+| D | Punch |
+| F | Shoot |
+| P / Enter | Pause / resume |
+| Up / Down, Enter | Title menu |
+| Mouse drag | Place the records in the final puzzle |
+| Esc | Quit |
 
-These steps create `.uasset`/`.umap` files, which can only be made in the editor.
+## Setup
 
 1. Install Unreal Engine 5.8 and Visual Studio 2022 with the "Game development with C++" workload.
-2. Install Git LFS (`git lfs install`). `.gitattributes` in this folder routes `.uasset`, `.umap` and source art through LFS.
-3. Right-click `MixMasterQuest.uproject` > **Generate Visual Studio project files**, open the `.sln`, build **Development Editor | Win64**, then open the project.
-4. **Import art.** Make `Content/Art/`, import the sprite TGAs. Select the textures, right-click > **Sprite Actions > Apply Paper2D Texture Settings** (nearest filtering, no mips), then **Create Sprite** for each.
-   - `magikarp.tga` and `mario.fw.tga` are Nintendo characters. Use them only as private placeholders and replace them with original art before anything is shown publicly.
-5. **Blueprints.** In `Content/Blueprints/`:
-   - `BP_Player` (parent `MMQPlayerPawn`): set the Sprite component's sprite.
-   - `BP_Chaser` (parent `MMQChaser`): set the Sprite component's sprite.
-   - `BP_MMQGameMode` (parent `MMQGameMode`): set **Default Pawn Class** to `BP_Player`.
-6. **Level.** File > New Level > **Empty Level**, save as `Content/Maps/L_Main`.
-   - World Settings > **GameMode Override** = `BP_MMQGameMode`.
-   - Add a **Player Start** at X 159, Y 0, Z 539 (the original player start, converted to a center point).
-   - Drag in `BP_Chaser` at X 19, Y 0, Z 579.
-   - Drag the third sprite (`32191`) in as a Paper Sprite Actor at X 724, Y 0, Z 38. In the original it hung off the right edge of the window; move it in if you want it fully visible.
-   - Sprite sizes: the original accidentally drew the player at the chaser's size (18x23). Paper2D draws each sprite at its real size, so the player is now 44x57. Scale the Sprite component in `BP_Player` by about 0.4 if you want the old look.
-7. Project Settings > **Maps & Modes**: set Editor Startup Map and Game Default Map to `L_Main`, and Default GameMode to `BP_MMQGameMode`.
-8. Press Play. Arrow keys move, the chaser follows, Esc quits (in a packaged build).
+2. Right-click `MixMasterQuest.uproject` > **Generate Visual Studio project files**.
+3. Open `MixMasterQuest.sln`, set the configuration to **Development Editor** and platform **Win64**, then **Build > Rebuild Solution** with the editor closed.
+4. Open `MixMasterQuest.uproject` and press **Play**. The game starts on the title screen.
 
-## Parity check
+If the editor opens on a different map, any empty level works: **File > New Level > Empty Level**, then Play. The game mode is set project-wide in `Config/DefaultEngine.ini`.
 
-- Movement speed and chase feel match the original at 60 fps.
-- Behaviour is the same at 30 fps and uncapped (`t.MaxFPS 30`, `t.MaxFPS 0` in the console).
-- Package a Windows build (Platforms > Windows > Package Project) and run it outside the editor; the window should open at 800x600.
+### Music
+
+Unreal can't play the original `.mp3` files directly. To hear music:
+
+1. Convert the six songs in `../assets` to `.wav` (Audacity or `ffmpeg -i in.mp3 out.wav` both work).
+2. Import them into `Content/Music/` named like this:
+
+| Asset | Original file | When it plays |
+|---|---|---|
+| `Track0` | The Adventures Of Grandmaster Flash On The Wheels Of Steel | Final puzzle, when the mouse isn't over a record |
+| `Track1` | Blondie, Rapture | After picking up record 1 |
+| `Track2` | Queen, Another One Bites the Dust | Record 2 |
+| `Track3` | Grandmaster Flash and the Furious 5, The Birthday Party | Record 3 |
+| `Track4` | Sugarhill Gang, 8th Wonder | Record 4 |
+| `Track5` | Chic, Good Times | Record 5 |
+
+To use other names or folders, change **Music Tracks** on a Blueprint subclass of `MMQGameMode`, or in `Config/DefaultGame.ini` under `[/Script/MixMasterQuest.MMQGameMode]`. Without the files the game runs silently and logs a warning.
+
+### Packaging a build
+
+The editor reads sprites from `../assets`. A packaged game can't reach that folder, so before packaging copy the contents of `../assets` (the `.tga` files are enough) into `MixMasterQuest/Content/LegacyAssets/`. `Config/DefaultGame.ini` already tells the packager to include that folder.
+
+## Tests
+
+`Tests/SimTests.cpp` plays through the game logic without Unreal: menus, jump height, gates, the ghost, fire, bombs, shooting, the puzzle, winning and dying, and checks that every sprite the game draws exists in `assets/`. From the repo root:
+
+```
+clang++ -std=c++17 -IMixMasterQuest/Source/MixMasterQuest/Public MixMasterQuest/Source/MixMasterQuest/Private/MMQSim.cpp MixMasterQuest/Tests/SimTests.cpp -o simtests
+./simtests assets
+```
+
+(On Windows, `cl /std:c++17 /EHsc /I...` with the same files works too.)
+
+## Differences from the original
+
+The port keeps the original's speeds, jump arc, timings, enemy behaviour, level layout and screens. A few things that were clearly bugs were fixed instead of copied:
+
+- **Collision.** The original's platform checks updated copies of the boxes, so walls never blocked and you could sink into platforms. Platforms and the building are now solid: you land on top, bump your head underneath and can't walk through the building.
+- **Facing.** The player sprite now flips when walking left, and shots and punches go the way you face. The original always drew and shot to the right.
+- **HUD.** Hearts and carried records are drawn on top of everything instead of under the sprites.
+- **Stomping.** Landing on an enemy hurts it while you're falling. The original kept that state after landing until you pressed a key.
+- **Puzzle screen.** The player sprite is no longer drawn on the record puzzle, and the player can't fall forever behind it.
+
+## Before sharing it publicly
+
+The songs are commercial recordings (Queen, Blondie, Chic, Grandmaster Flash, Sugarhill Gang), and the repo root still has Nintendo character sprites (`magikarp.tga`, `mario.fw.tga`) from the first prototype. Both are fine for a private build but need licences or replacements before anything is released.

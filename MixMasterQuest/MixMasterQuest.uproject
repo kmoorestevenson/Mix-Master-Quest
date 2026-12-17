@@ -2,7 +2,7 @@
 	"FileVersion": 3,
 	"EngineAssociation": "5.8",
 	"Category": "",
-	"Description": "Mix Master Quest, rebuilt in Unreal Engine.",
+	"Description": "Mix Master Quest, ported to Unreal Engine.",
 	"Modules": [
 		{
 			"Name": "MixMasterQuest",
@@ -14,10 +14,6 @@
 		}
 	],
 	"Plugins": [
-		{
-			"Name": "Paper2D",
-			"Enabled": true
-		},
 		{
 			"Name": "EnhancedInput",
 			"Enabled": true
